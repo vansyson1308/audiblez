@@ -80,6 +80,7 @@ class Settings:
     retry_failed: bool = False
     review: bool = False  # second opinion of a stronger Whisper on every chunk, alternative takes for doubtful ones
     review_model: Optional[str] = None  # default large-v3-turbo
+    review_cross_model: Optional[str] = 'auto'  # second recognizer of --review (auto: kotoba-whisper for ja)
     review_threshold: float = 0.03  # reading error rate from which a chunk gets alternative takes
     retakes: int = 4
     # text
@@ -1084,7 +1085,9 @@ def main(file_path, voice=None, pick_manually=False, speed=1.0, output_folder='.
             return eng, Synthesizer(eng, work_dir, review_settings, stats, language=language, progress=False,
                                     verifier=make_verifier(eng, language, review_settings))
 
+        from audiblez.review import resolve_cross_model
         Review(work_dir, cache, language, lexicon=lexicon, model=settings.review_model,
+               cross_model=resolve_cross_model(settings.review_cross_model, language),
                threshold=settings.review_threshold, retakes=settings.retakes, device=review_settings.device,
                seed=settings.seed).run(all_texts, make_synth)
         report = cache.report(all_texts)

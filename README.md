@@ -73,7 +73,10 @@ What happens between the text and the audio file matters as much as the voice:
 - **Second opinion** (`--review`): before assembly every chunk is transcribed again with Whisper large-v3-turbo and
   compared as readings (kana for Japanese, after your pronunciation dictionary); doubtful chunks get alternative takes
   (`--retakes 4`) and the one Whisper hears best is kept. The report (`review.txt`) lists what is left: misread words
-  to fix with `--lexicon`, or names Whisper spells differently.
+  to fix with `--lexicon`, or names Whisper spells differently. For Japanese a second recognizer
+  (kotoba-whisper, `--review-cross-model`) hears every chunk too: a word both models hear otherwise at the same
+  place is almost always a misreading, so the chunk gets alternative takes whatever its error rate, and the report
+  lists these differences first.
 
 ![Audiblez GUI on MacOSX](./imgs/mac.png)
 

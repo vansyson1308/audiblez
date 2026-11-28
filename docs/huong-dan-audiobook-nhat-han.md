@@ -172,6 +172,24 @@ nghe rõ nhất. Báo cáo `truyen.audiblez/review.txt` liệt kê phần còn l
 Một câu chỉ được thử lại một lần (ghi trong `review.json`); chạy lại lệnh chỉ nghe lại những câu đã thay đổi.
 Trên GPU mất vài phút; trên CPU khoảng bằng độ dài audio.
 
+**Nghe chéo bằng model thứ hai** (tiếng Nhật, bật sẵn: `--review-cross-model auto` = kotoba-whisper, tải ~1,5 GB
+lần đầu; `none` để tắt). Một model đơn lẻ hay "lệch" ở chỗ nó tự viết từ theo kiểu riêng (郡山 → 氷山, giọng địa
+phương → tiếng chuẩn), nên ngưỡng lỗi phải nới, và một từ đọc sai trong câu dài lọt qua (遠ざかって đọc thành
+えんざかって chỉ là 2,5% của câu). Khi **cả hai model nghe sai ở cùng một chỗ**, gần như chắc chắn là người đọc
+sai: câu đó được tạo bản khác dù tỉ lệ lỗi thấp, và báo cáo liệt kê các chỗ này đầu tiên. Truyện thứ ba: cách này
+tìm thêm hơn mười chỗ đọc sai mà một model bỏ sót.
+
+Mẹo sửa từ điển (rút ra từ các chỗ đọc sai thật):
+
+- Chữ は/へ hiragana nằm giữa từ, sau một chữ kana khác, dễ bị đọc như trợ từ わ/え: 気配 = けはい bị đọc けわい.
+  Viết bằng katakana (`気配 = ケハイ`) hoặc giữ chữ Hán.
+- Một chuỗi hiragana dài làm mất ranh giới từ (もくもくとはけを → "とわけ"): cho danh từ sang katakana
+  (`黙々と刷毛 = もくもくとハケ`), hoặc thêm dấu phẩy ở chỗ người đọc vẫn ngắt (`それから半時間 = それから、はんじかん`).
+- Chữ Hán một mình hay bị đọc theo âm On (遠ざかって → えんざかって, 降り方 → おりかた): viết phần đó bằng kana.
+- Quy tắc áp dụng **theo thứ tự**, quy tắc sau áp dụng lên kết quả của quy tắc trước. Các "bí danh" cho cách viết
+  của Whisper (`氷山 = こおりやま`, chỉ dùng để so sánh, không có trong truyện) phải đặt **trước** các quy tắc chung
+  như `糊 = のり`, nếu không quy tắc chung đã đổi chữ trước.
+
 ### Phụ đề, thẻ chương, màn hình kết thúc, âm thanh nền
 
 - **Phụ đề** `truyen.srt` được tạo cạnh video: đúng chữ gốc (chữ Hán, không phải kana đưa cho giọng đọc), từng
