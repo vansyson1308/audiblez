@@ -238,6 +238,8 @@ class ExportTest(unittest.TestCase):
             self.assertTrue(all(c < v - 25 for c, v in zip(bottom, (0x60, 0x80, 0xa0))), bottom)  # card shade
             end = pixel(mp4, duration - 1.0, 960, 20)
             self.assertTrue(all(c < v - 15 for c, v in zip(end, (0x60, 0x80, 0xa0))), end)  # dimmed end card
+            end_bottom = pixel(mp4, duration - 1.0, 20, 1068)  # the plain picture: no chapter title, no shade
+            self.assertTrue(all(abs(c - v) <= 8 for c, v in zip(end_bottom, end)), (end_bottom, end))
             master = d / 'book.master.wav'
             pause, speech = level(master, 10.0, 12.0), level(master, 3.0, 8.0)
             self.assertTrue(-60 < pause < speech - 12, (pause, speech))  # ambience audible in the pauses, quiet
