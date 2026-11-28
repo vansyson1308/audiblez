@@ -104,6 +104,11 @@ def build_parser():
                         'best is kept. Report in <book>.audiblez/review.txt. Fast on a GPU; on CPU about the '
                         'length of the audio')
     g.add_argument('--review-model', help='Whisper model of --review (default large-v3-turbo)')
+    g.add_argument('--review-cross-model', default='auto',
+                   help='--review: a second recognizer that hears every chunk too; a difference both '
+                        'models hear at the same place makes a chunk doubtful whatever its error rate. '
+                        '"auto" (default): kotoba-whisper for Japanese, none for other languages; '
+                        '"none" to turn it off')
     g.add_argument('--review-threshold', type=float, default=0.03,
                    help='--review: reading error rate from which a chunk gets alternative takes (default 0.03)')
     g.add_argument('--retakes', type=int, default=4, help='--review: alternative takes per doubtful chunk (default 4)')
@@ -153,7 +158,8 @@ def settings_from_args(args):
         backend=args.backend, gpus=args.gpus, time_limit=args.time_limit,
         max_chunk_chars=args.max_chunk_chars, qa=not args.no_qa, asr=args.asr, asr_model=args.asr_model,
         max_retries=args.max_retries, retry_failed=args.retry_failed,
-        review=args.review, review_model=args.review_model, review_threshold=args.review_threshold,
+        review=args.review, review_model=args.review_model, review_cross_model=args.review_cross_model,
+        review_threshold=args.review_threshold,
         retakes=args.retakes, normalize=not args.no_normalize,
         lexicon=args.lexicon, keep_stress=args.keep_stress_marks, stress=args.stress,
         announce_title=not args.no_title,

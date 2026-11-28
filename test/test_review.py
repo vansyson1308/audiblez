@@ -43,6 +43,8 @@ class TakeEngine:
         for t in texts:
             first = sum(t in c for c, _ in self.calls) == 1 and texts.index(t) == 0
             heard = t[len(t) // 3:] if 'Пропуск' in t and first else t
+            if 'Ошибка' in t and first:  # one misread word: about 1% of the paragraph
+                heard = heard.replace(' дом ', ' том ')
             take = len(self.registry)
             self.registry[take] = heard
             n = int(count_letters(heard) / 12.0 * SR)
@@ -64,6 +66,13 @@ class FakeWhisper:
         return self.registry[int(round((freq - 300) / 10))]
 
 
+class QuirkyWhisper(FakeWhisper):
+    """A second recognizer with a spelling of its own: a difference that only it makes is not the narrator."""
+
+    def transcribe(self, wav, sr):
+        return super().transcribe(wav, sr).replace('абзаце', 'абзаци')
+
+
 class ReviewTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -75,6 +84,9 @@ class ReviewTest(unittest.TestCase):
         import audiblez.review as review
         self._orig_tr = review.Review._transcriber
         review.Review._transcriber = lambda _self: self.whisper
+        self.cross = QuirkyWhisper(self.registry)
+        self._orig_cross = review.Review._cross_transcriber
+        review.Review._cross_transcriber = lambda _self: self.cross
         book = self.tmp / 'story.txt'
         book.write_text('---\ntitle: Повесть\nlanguage: ru\n---\n'
                         'Первый абзац рассказа, который читается без ошибок от начала до конца.\n\n'
@@ -86,6 +98,7 @@ class ReviewTest(unittest.TestCase):
         import audiblez.review as review
         core.create_engine = self._orig
         review.Review._transcriber = self._orig_tr
+        review.Review._cross_transcriber = self._orig_cross
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_compare(self):
@@ -104,6 +117,59 @@ class ReviewTest(unittest.TestCase):
         cer, diffs = compare('生意気なこと言うな。お前みたいなのが。', 'お前みたいなのが', 'ja')
         self.assertGreater(cer, 0.3)
         self.assertEqual(diffs[0][0], 'delete')
+
+    def test_agreed_differences(self):
+        from audiblez.review import _deviations, agreed_differences, resolve_cross_model
+        text = 'Он вошёл в тёмный дом и закрыл за собой дверь.'
+        agreed = agreed_differences(text, 'Он вошёл в тёмный том и закрыл за собой дверь',
+                                    'Он вошёл в тёмный том и закрыл за собой двери', 'ru')
+        self.assertEqual([a[:2] for a in agreed], [['д', 'т']])  # дверь -> двери: heard by one model only
+        self.assertIn('[д→т]', agreed[0][2])
+        self.assertEqual(agreed_differences(text, 'Он вошёл в тёмный дом и закрыл за собой двери',
+                                            'Он вошёл в тёмный дом и закрыл за собой дверь', 'ru'), [])
+        self.assertEqual(_deviations('タツヤワカサオ', 'タツヤハカサオ'), [])  # は: a particle or not
+        self.assertEqual(resolve_cross_model('auto', 'ja'), 'kotoba-tech/kotoba-whisper-v2.0-faster')
+        self.assertIsNone(resolve_cross_model('auto', 'ru'))
+        self.assertIsNone(resolve_cross_model('none', 'ja'))
+        self.assertEqual(resolve_cross_model('my/model', 'ru'), 'my/model')
+
+    @unittest.skipUnless(shutil.which('ffmpeg'), 'ffmpeg not installed')
+    def test_a_misread_word_both_models_hear_gets_takes_below_the_threshold(self):
+        book = self.tmp / 'misread.txt'
+        book.write_text('---\ntitle: Повесть\nlanguage: ru\n---\n'
+                        'Ошибка: в этом длинном абзаце рассказа одно слово дом читается неправильно при первом '
+                        'прочтении всего текста.\n\n'
+                        'Второй абзац читается правильно, хотя второй слушатель пишет слово абзаце по-своему.\n',
+                        encoding='utf-8')
+
+        def run(cross, out):
+            settings = core.Settings(formats=('m4b',), asr='off', review=True, retakes=2, batch_size=2,
+                                     review_cross_model=cross)
+            core.main(book, output_folder=out, settings=settings)
+            state = json.loads((out / 'misread.audiblez' / 'review.json').read_text(encoding='utf-8'))
+            first = [v for v in state.values() if v['text'].startswith('Ошибка')][0]
+            second = [v for v in state.values() if v['text'].startswith('Второй')][0]
+            return first, second, (out / 'misread.audiblez' / 'review.txt').read_text(encoding='utf-8')
+
+        # one model alone: 1% is below the threshold, the misread word stays
+        first, second, _ = run('none', self.tmp / 'single')
+        self.assertFalse(first['retaken'])
+        self.assertGreater(first['cer'], 0)
+        self.assertNotIn('agreed', first)
+        # both models hear 'том' where the text says 'дом': alternative takes, the one that reads 'дом' is kept
+        self.registry.clear()
+        self.engine.calls.clear()
+        first, second, report = run('fake-cross', self.tmp / 'cross')
+        self.assertTrue(first['retaken'])
+        self.assertEqual((first['cer'], first['agreed']), (0.0, []))
+        self.assertEqual([a[:2] for a in first['before']['agreed']], [['д', 'т']])
+        self.assertIn('абзаци', second['heard2'])  # the second model's own spelling: not a misreading
+        self.assertEqual((second['agreed'], second['retaken']), ([], False))
+        self.assertIn('Cross-check with fake-cross: 0 differences both models hear', report)
+        # second run: nothing is heard again by either model
+        heard = (self.whisper.calls, self.cross.calls)
+        run('fake-cross', self.tmp / 'cross')
+        self.assertEqual((self.whisper.calls, self.cross.calls), heard)
 
     @unittest.skipUnless(shutil.which('ffmpeg'), 'ffmpeg not installed')
     def test_skipped_words_are_replaced_by_a_better_take(self):
