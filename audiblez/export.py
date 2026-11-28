@@ -491,7 +491,8 @@ def video_pictures(chapter_starts, background: Path, opts: OutputOptions, total,
     if opts.video_tail > 0:
         start = total + min(1.0, opts.video_tail / 4)
         if start - pictures[-1][1] >= CROSSFADE + 0.5:
-            pictures.append((make_end_card(pictures[-1][0], work_dir), start))
+            # the last slide, or the plain picture: blurred, a chapter title would leave a smudge under the end screen
+            pictures.append((make_end_card(pictures[-1][0] if slides else background, work_dir), start))
     return pictures
 
 
